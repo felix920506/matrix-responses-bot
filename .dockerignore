@@ -34,5 +34,10 @@ LICENSE
 README.md
 responses/*
 config.py
+# runtime secrets: access token and E2EE key store
+session
+session.txt
+store
+env
 **/.gitattributes
 
