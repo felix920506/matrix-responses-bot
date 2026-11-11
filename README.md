@@ -33,18 +33,7 @@ the result of `{prefix} test` will be the same as `{prefix} something`
 You cannot chain multiple aliases
 
 ## Running in Docker
-The container runs as UID 10001 and keeps its state in `/app/session` (login session) and `/app/store` (encryption keys). Both must persist between restarts, so always mount them as named volumes or bind mounts; without a mount, Docker uses an anonymous volume that is lost when the container is removed or recreated.
-
-With the bind mounts in `compose.yaml`, create the host folders writable for that UID first:
-```sh
-mkdir -p session store
-sudo chown 10001 session store
-```
-Alternatively, build the image locally to run the bot as your own user (prebuilt images always use UID 10001):
-```sh
-docker compose build --build-arg UID=$(id -u)
-docker compose up -d
-```
+See [README.Docker.md](README.Docker.md) for the prebuilt image, Docker Compose, and the folders that must persist.
 
 ## Development
 Response lookup lives in `responses.py` and is tested without a Matrix connection:
