@@ -1,6 +1,7 @@
 # Application files
 responses/*
 session.txt
+session/
 store/*
 config.py
 /env
