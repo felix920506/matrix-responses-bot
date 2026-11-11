@@ -17,8 +17,6 @@ ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-RUN apt update
-
 # Create a non-privileged user that the app will run under.
 # See https://docs.docker.com/go/dockerfile-user-best-practices/
 ARG UID=10001
@@ -36,8 +34,12 @@ RUN adduser \
 
 # install system dependencies
 # RUN apk add --no-cache py3-olm # for alpine
-# tini runs as PID 1 and forwards stop signals to the bot (see CMD)
-RUN apt -y install python3-olm tini
+# tini runs as PID 1 and forwards stop signals to the bot (see CMD).
+# Update and install in one layer so the package index is never stale,
+# then drop the index to keep it out of the image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3-olm tini \
+    && rm -rf /var/lib/apt/lists/*
 
 # Download dependencies as a separate step to take advantage of Docker's caching.
 # Leverage a cache mount to /root/.cache/pip to speed up subsequent builds.
