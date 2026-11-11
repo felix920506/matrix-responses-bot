@@ -1,0 +1,5 @@
+# Test and lint tools. responses.py only needs aiofiles, so the Matrix
+# libraries (and olm) aren't required to run the tests.
+aiofiles==23.2.1
+pytest==8.3.5
+ruff==0.11.8

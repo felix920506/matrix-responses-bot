@@ -45,3 +45,11 @@ Alternatively, build the image locally to run the bot as your own user (prebuilt
 docker compose build --build-arg UID=$(id -u)
 docker compose up -d
 ```
+
+## Development
+Response lookup lives in `responses.py` and is tested without a Matrix connection:
+```sh
+pip install -r requirements-dev.txt
+ruff check .
+pytest
+```

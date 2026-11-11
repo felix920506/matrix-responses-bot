@@ -41,3 +41,7 @@ store
 env
 **/.gitattributes
 
+tests
+requirements-dev.txt
+.pytest_cache
+.ruff_cache
