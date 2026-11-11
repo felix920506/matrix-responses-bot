@@ -47,7 +47,7 @@ RUN apt-get update \
 # into this layer.
 RUN --mount=type=cache,target=/root/.cache/pip \
     --mount=type=bind,source=requirements.txt,target=requirements.txt \
-    python -m pip install -r requirements.txt --no-cache-dir
+    python -m pip install -r requirements.txt
 
 # Bot state that must persist across container restarts: the login session
 # (session/session.txt) and the E2EE key store (store/). Create the dirs owned
