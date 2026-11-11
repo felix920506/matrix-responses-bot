@@ -42,7 +42,7 @@ async def message_event_handler(room: nio.rooms.MatrixRoom, message: nio.events.
     alias_name = available_responses.get(f'{resp_id}.alias')
     if alias_name:
         async with aiofiles.open(os.path.join(RESPONSES_FOLDER, alias_name)) as alias_file:
-            resp_id = (await alias_file.read()).strip()
+            resp_id = (await alias_file.read()).strip().lower()
 
     # handle actual responses
     response_name = available_responses.get(f'{resp_id}.md')
