@@ -36,7 +36,8 @@ RUN adduser \
 
 # install system dependencies
 # RUN apk add --no-cache py3-olm # for alpine
-RUN apt -y install python3-olm
+# tini runs as PID 1 and forwards stop signals to the bot (see CMD)
+RUN apt -y install python3-olm tini
 
 # Download dependencies as a separate step to take advantage of Docker's caching.
 # Leverage a cache mount to /root/.cache/pip to speed up subsequent builds.
@@ -52,5 +53,7 @@ USER appuser
 # Copy the source code into the container.
 COPY . .
 
-# Run the application.
-CMD python3 main.py
+# Run the application. Exec form plus tini as PID 1, so SIGTERM from
+# docker stop / the service manager actually reaches python.
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["python3", "main.py"]
