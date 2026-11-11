@@ -47,11 +47,24 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     --mount=type=bind,source=requirements.txt,target=requirements.txt \
     python -m pip install -r requirements.txt --no-cache-dir
 
+# Bot state that must persist across container restarts: the login session
+# (session/session.txt) and the E2EE key store (store/). Create the dirs owned
+# by appuser so the bot can write them; see VOLUME below.
+RUN mkdir -p /app/session /app/store && chown appuser:appuser /app/session /app/store
+
 # Switch to the non-privileged user to run the application.
 USER appuser
 
 # Copy the source code into the container.
 COPY . .
+
+# Mark bot state as volumes. Mount a named volume or bind mount here to keep
+# it across container re-creation: the anonymous volume Docker creates when
+# nothing is mounted is lost when the container is removed. A new named
+# volume inherits appuser ownership from the image. Bind mounts (as in
+# compose.yaml) keep host ownership, so those host dirs must be writable by
+# UID ${UID} (10001 by default).
+VOLUME ["/app/session", "/app/store"]
 
 # Run the application. Exec form plus tini as PID 1, so SIGTERM from
 # docker stop / the service manager actually reaches python.

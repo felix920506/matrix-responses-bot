@@ -14,6 +14,9 @@ services:
     volumes:
       - ./config.py:/app/config.py
       - ./responses:/app/responses
+      # session/ and store/ hold the login session and E2EE keys and must
+      # persist. The bot runs as UID 10001, so create them writable for it
+      # first, e.g.: mkdir -p session store && sudo chown 10001 session store
       - ./session:/app/session
       - ./store:/app/store
 
