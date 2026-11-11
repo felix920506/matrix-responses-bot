@@ -32,24 +32,30 @@ async def message_event_handler(room: nio.rooms.MatrixRoom, message: nio.events.
     
     # Function logic
     resp_id = match.args()[0].lower()
-    available_responses = await aiofiles.os.listdir(RESPONSES_FOLDER)
-    available_responses = [f.lower() for f in available_responses]
+    # Map lowercased filenames to their real names so lookups are case-insensitive
+    # but files are still opened by their actual (case-sensitive) name.
+    # sorted() makes this deterministic if two files differ only by case
+    # (the all-lowercase name sorts last, so it wins).
+    available_responses = {f.lower(): f for f in sorted(await aiofiles.os.listdir(RESPONSES_FOLDER))}
 
     # Alias support
-    if f'{resp_id}.alias' in available_responses:
-        async with aiofiles.open(os.path.join(RESPONSES_FOLDER, f'{resp_id}.alias')) as alias_file:
+    alias_name = available_responses.get(f'{resp_id}.alias')
+    if alias_name:
+        async with aiofiles.open(os.path.join(RESPONSES_FOLDER, alias_name)) as alias_file:
             resp_id = (await alias_file.read()).strip()
 
     # handle actual responses
-    if f'{resp_id}.md' in available_responses:
-        async with aiofiles.open(os.path.join(RESPONSES_FOLDER, f'{resp_id}.md')) as response_file:
+    response_name = available_responses.get(f'{resp_id}.md')
+    if response_name:
+        async with aiofiles.open(os.path.join(RESPONSES_FOLDER, response_name)) as response_file:
             response = await response_file.read()
         response = response.format(*match.args()[1:])
         await bot.api.send_markdown_message(room.room_id, response)
 
     # Images
-    if f'{resp_id}.jpg' in available_responses:
-        await bot.api.send_image_message(room.room_id, os.path.join(RESPONSES_FOLDER, f'{resp_id}.jpg'))
+    image_name = available_responses.get(f'{resp_id}.jpg')
+    if image_name:
+        await bot.api.send_image_message(room.room_id, os.path.join(RESPONSES_FOLDER, image_name))
 
 print('Starting bot...')
 bot.run()
