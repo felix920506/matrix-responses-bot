@@ -3,18 +3,73 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
+env:
+  IMAGE: ghcr.io/felix920506/matrix-responses-bot
+
+# Don't let an older run on main overwrite :latest after a newer one;
+# superseded pull request builds are cancelled.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build-and-publish-amd64:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      # Only publish from main; pull requests and other branches just build.
+      PUSH: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v5
+
+      - name: Short commit SHA
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to ghcr
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build ${{ matrix.arch }} image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          push: ${{ env.PUSH == 'true' }}
+          # Plain single-platform images (no attestation index), like before.
+          provenance: false
+          # Only the commit tag here; the manifest job moves the latest* tags.
+          tags: ${{ env.IMAGE }}:sha-${{ env.SHORT_SHA }}-${{ matrix.arch }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+  manifest:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v5
-
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -25,63 +80,28 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: build amd64 image
-        run: docker build -t ghcr.io/felix920506/matrix-responses-bot:latest-amd64 --platform linux/amd64 .
-
-      - name: push amd64 image
-        run: docker push ghcr.io/felix920506/matrix-responses-bot:latest-amd64
-  
-  build-and-publish-arm64:
-    runs-on: ubuntu-24.04-arm
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: Checkout repo
-        uses: actions/checkout@v5
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to ghcr
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: build arm64 image
-        run: docker build -t ghcr.io/felix920506/matrix-responses-bot:latest-arm64 --platform linux/arm64 .
-
-      - name: push arm64 image
-        run: docker push ghcr.io/felix920506/matrix-responses-bot:latest-arm64
-  
-  generate-manifest:
-    runs-on: ubuntu-latest
-    needs: [build-and-publish-arm64, build-and-publish-amd64]
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - name: setup docker buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to ghcr
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Pull AMD64 image
-        run: docker pull ghcr.io/felix920506/matrix-responses-bot:latest-amd64
-
-      - name: Pull ARM64 image
-        run: docker pull ghcr.io/felix920506/matrix-responses-bot:latest-arm64
-
-      - name: Create and push manifest images
+      # Built from this run's sha-tagged images, so a concurrent run can't
+      # mix architectures from different commits.
+      - name: Push multi-arch commit tag
         run: |
-          docker manifest create ghcr.io/felix920506/matrix-responses-bot:latest \
-            ghcr.io/felix920506/matrix-responses-bot:latest-amd64 \
-            ghcr.io/felix920506/matrix-responses-bot:latest-arm64
-          docker manifest push ghcr.io/felix920506/matrix-responses-bot:latest
+          short="${GITHUB_SHA::7}"
+          docker buildx imagetools create -t "$IMAGE:sha-$short" \
+            "$IMAGE:sha-$short-amd64" "$IMAGE:sha-$short-arm64"
+          docker buildx imagetools inspect "$IMAGE:sha-$short"
+
+      # Only move the latest* tags if this commit is still the head of main,
+      # so a re-run or late run of an older commit can't roll them back.
+      - name: Move latest tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          short="${GITHUB_SHA::7}"
+          head="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::notice::main is now at ${head::7}; not moving latest tags for $short"
+            exit 0
+          fi
+          docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:sha-$short"
+          for arch in amd64 arm64; do
+            docker buildx imagetools create -t "$IMAGE:latest-$arch" "$IMAGE:sha-$short-$arch"
+          done
