@@ -1,11 +1,10 @@
-# Matrix responses bot, built from the Dockerfile in this directory.
+# Matrix responses bot with a local responses folder.
 # Compose reference: https://docs.docker.com/go/compose-spec-reference/
 services:
   # Service name kept as "server" so existing deployments aren't left with an
   # orphaned second bot container after an upgrade.
   server:
-    build:
-      context: .
+    image: ghcr.io/felix920506/matrix-responses-bot:latest
     # The bot has no internal restart logic; restart it after crashes and
     # host reboots, but not after an explicit `docker compose stop`.
     restart: unless-stopped

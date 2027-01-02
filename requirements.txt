@@ -1,3 +1,4 @@
 matrix-nio[e2e]==0.24.0
 simplematrixbotlib==2.12.3
 aiofiles==23.2.1 # matrix-nio 0.24.0 requires >=23.1,<24
+cronsim==2.9

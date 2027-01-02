@@ -29,16 +29,12 @@ RUN adduser \
     --uid "${UID}" \
     appuser
 
-# enable community repository
-# RUN sed -i 's/#http:\/\/dl-cdn.alpinelinux.org\/alpine\/v[0-9]*\.[0-9]*\/community/http:\/\/dl-cdn.alpinelinux.org\/alpine\/v$(cat \/etc\/alpine-release | cut -d'.' -f1-2)\/community/g' /etc/apk/repositories
-
-# install system dependencies
-# RUN apk add --no-cache py3-olm # for alpine
+# Every image includes Git. config.py controls whether the bot syncs responses.
 # tini runs as PID 1 and forwards stop signals to the bot (see CMD).
 # Update and install in one layer so the package index is never stale,
 # then drop the index to keep it out of the image.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3-olm tini \
+    && apt-get install -y --no-install-recommends python3-olm git tini \
     && rm -rf /var/lib/apt/lists/*
 
 # Download dependencies as a separate step to take advantage of Docker's caching.
@@ -52,13 +48,14 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 # Bot state that must persist across container restarts: the login session
 # (session/session.txt) and the E2EE key store (store/). Create the dirs owned
 # by appuser so the bot can write them; see VOLUME below.
-RUN mkdir -p /app/session /app/store && chown appuser:appuser /app/session /app/store
+RUN mkdir -p /app/session /app/store /app/responses \
+    && chown appuser:appuser /app/session /app/store /app/responses
 
 # Switch to the non-privileged user to run the application.
 USER appuser
 
-# Copy the source code into the container.
-COPY . .
+# Include Git sync in the default image without copying runtime credentials.
+COPY main.py responses.py git_sync.py ./
 
 # Mark bot state as volumes. Mount a named volume or bind mount here to keep
 # it across container re-creation: the anonymous volume Docker creates when

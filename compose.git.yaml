@@ -1,0 +1,22 @@
+# Standalone deployment with Git sync enabled in config.py.
+services:
+  server:
+    image: ghcr.io/felix920506/matrix-responses-bot:latest
+    restart: unless-stopped
+    volumes:
+      - ./config.py:/app/config.py:ro
+      - responses:/app/responses
+      - session:/app/session
+      - store:/app/store
+    # For private HTTPS repositories, uncomment both secrets sections.
+    # secrets:
+    #   - git_token
+
+volumes:
+  responses:
+  session:
+  store:
+
+# secrets:
+#   git_token:
+#     file: ./git_token
